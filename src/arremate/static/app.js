@@ -444,7 +444,7 @@ function adicionarEtapaLote(etapaId) {
   const linha = copiarModelo('modelo-etapa-lote');
   preencherSelect(linha.querySelector('[name="stage_id"]'), dados.stages, etapaId, 'Selecione a etapa');
   preencherSelect(linha.querySelector('[name="assignee_id"]'), pessoasLiberadas(), '', 'Selecione a pessoa');
-  linha.querySelector('.remover').addEventListener('click', function () { linha.remove(); });
+  linha.querySelector('.remover').addEventListener('click', function () { confirmarRemocaoEtapa(linha); });
   linha.querySelector('.subir').addEventListener('click', function () {
     if (linha.previousElementSibling) linha.parentNode.insertBefore(linha, linha.previousElementSibling);
   });
@@ -452,6 +452,44 @@ function adicionarEtapaLote(etapaId) {
     if (linha.nextElementSibling) linha.parentNode.insertBefore(linha.nextElementSibling, linha);
   });
   elemento('etapas-novo-lote').append(linha);
+}
+
+async function confirmarRemocaoEtapa(linha) {
+  const select = linha.querySelector('[name="stage_id"]');
+  const nomeEtapa = select.value ? select.options[select.selectedIndex].text : 'esta etapa';
+
+  // Sem o SweetAlert (CDN bloqueado ou fora do ar), usa a confirmação do navegador.
+  if (typeof Swal === 'undefined') {
+    if (confirm('Remover ' + nomeEtapa + ' deste lote?')) linha.remove();
+    return;
+  }
+
+  // O modal do lote fica numa camada acima da página. O alerta precisa ser
+  // criado dentro dele, senão aparece por trás e não aceita cliques.
+  const modal = elemento('modal-novo-lote');
+  const resultado = await Swal.fire({
+    target: modal,
+    title: 'Remover etapa?',
+    text: 'Remover ' + nomeEtapa + ' deste lote? Você pode adicioná-la de novo antes de criar o lote.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Remover',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#B9260A',
+    cancelButtonColor: '#62697A',
+    reverseButtons: true,
+    focusCancel: true
+  });
+
+  if (!resultado.isConfirmed) return;
+  linha.remove();
+  Swal.fire({
+    target: modal,
+    title: 'Etapa removida',
+    icon: 'success',
+    timer: 1400,
+    showConfirmButton: false
+  });
 }
 
 function abrirFinalizacao(etapa) {
@@ -490,6 +528,10 @@ for (const modal of document.querySelectorAll('dialog')) {
   modal.addEventListener('close', function () {
     // Um evento de fechamento antigo não deve retirar a mensagem de outro modal aberto.
     if (!document.querySelector('dialog[open]')) document.body.append(elemento('mensagem'));
+  });
+  modal.addEventListener('cancel', function (evento) {
+    // Com um alerta aberto, o Esc fecha só o alerta e mantém o formulário do lote.
+    if (typeof Swal !== 'undefined' && Swal.isVisible()) evento.preventDefault();
   });
 }
 elemento('busca-lotes').addEventListener('input', preencherLotes);
