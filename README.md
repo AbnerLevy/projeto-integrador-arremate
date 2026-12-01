@@ -36,13 +36,15 @@ python app.py
 
 O primeiro comando cria as tabelas e pede nome, login e senha da gerente. Ao digitar a senha, ela não aparece no terminal. O segundo inicia o servidor. Os comandos seguintes desta documentação devem ser executados na mesma pasta `src/arremate`.
 
+Ao atualizar uma instalação existente, execute `python app.py init` uma vez para aplicar as alterações do banco; os dados e o acesso da gerente são preservados.
+
 Abra **http://localhost:8000**. No Windows, se `python` não funcionar, use `py`. No Linux/macOS, use `python3`.
 
 Não abra `index.html` com duplo clique ou Live Server para usar o sistema: os dados e o login dependem do Python. Nenhuma dependência precisa ser instalada para SQLite.
 
 ## Regras do sistema
 
-**Gerente:** vê todos os lotes, cadastra equipe e acesso, produtos e etapas. Ao criar o lote, escolhe a sequência, responsáveis, quantidade inicial, valor por peça, entrega e datas previstas por etapa. Acompanha os resultados e todas as ocorrências.
+**Gerente:** vê todos os lotes, cadastra equipe e acesso, produtos e etapas. Ao criar o lote, escolhe a sequência, responsáveis, quantidade inicial, valor por peça, entrega e datas previstas por etapa. Também pode ser responsável por uma etapa; nesse caso, informa a quantidade recebida ao iniciar, como qualquer funcionário. Acompanha os resultados e todas as ocorrências.
 
 **Funcionário:** vê somente os lotes em que está alocado em alguma etapa. Pode consultar o caminho completo desses lotes desde a atribuição. Enquanto as etapas anteriores não terminam, ele apenas acompanha. Quando chega sua vez, pode iniciar e depois finalizar. Valores e cadastros administrativos não aparecem no acesso dele.
 
