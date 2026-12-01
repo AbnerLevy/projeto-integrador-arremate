@@ -114,11 +114,13 @@ def route(environ):
         return result, []
 
 STATIC = {'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),
-          '/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
+          '/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml'),
+          '/sweetalert2.min.js':('sweetalert2.min.js','text/javascript; charset=utf-8'),
+          '/sweetalert2.min.css':('sweetalert2.min.css','text/css; charset=utf-8')}
 
 def application(environ, start_response):
     headers = [('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','same-origin'),
-               ('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")]
+               ('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")]
     status = 200
     path = environ.get('PATH_INFO','/')
     try:
