@@ -73,6 +73,16 @@ class Database:
             for statement in sql.split(';'):
                 if statement.strip():
                     conn.execute(statement)
+            if self.postgres:
+                conn.execute('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS received INTEGER')
+                conn.execute("ALTER TABLE losses ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'loss'")
+            else:
+                task_columns = {row[1] for row in conn.execute('PRAGMA table_info(tasks)')}
+                if 'received' not in task_columns:
+                    conn.execute('ALTER TABLE tasks ADD COLUMN received INTEGER')
+                loss_columns = {row[1] for row in conn.execute('PRAGMA table_info(losses)')}
+                if 'kind' not in loss_columns:
+                    conn.execute("ALTER TABLE losses ADD COLUMN kind TEXT NOT NULL DEFAULT 'loss'")
             conn.commit()
         finally:
             conn.close()

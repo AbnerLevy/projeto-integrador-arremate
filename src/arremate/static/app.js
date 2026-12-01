@@ -62,7 +62,7 @@ function preencherSelect(select, itens, escolhido, titulo) {
 }
 
 function pessoasLiberadas() {
-  return dados.members.filter(function (pessoa) { return pessoa.role === 'worker' && pessoa.enabled === 1; });
+  return dados.members.filter(function (pessoa) { return pessoa.enabled === 1; });
 }
 
 function lerFormulario(formulario) {
@@ -296,9 +296,14 @@ function preencherDetalheLote(id) {
     linha.querySelector('.fim').hidden = !etapa.completed_at;
     if (etapa.started_at) escrever(linha, '.inicio', 'Início: ' + dataHora(etapa.started_at));
     if (etapa.completed_at) escrever(linha, '.fim', 'Fim: ' + dataHora(etapa.completed_at));
+    const conferencia = linha.querySelector('.conferencia');
+    conferencia.hidden = etapa.received === null || etapa.received === undefined;
+    if (!conferencia.hidden) escrever(linha, '.conferencia', 'Contagem ao iniciar: ' + etapa.received + ' peças');
+
     const iniciar = linha.querySelector('.iniciar');
     iniciar.hidden = !minha || etapa.status !== 'ready';
-    iniciar.addEventListener('click', function () { enviarComando({ type: 'start', task_id: etapa.id }, true); });
+    iniciar.addEventListener('click', function () { abrirInicio(etapa); });
+
     const finalizar = linha.querySelector('.finalizar');
     finalizar.hidden = !minha || etapa.status !== 'active';
     finalizar.addEventListener('click', function () { abrirFinalizacao(etapa); });
@@ -419,7 +424,13 @@ function preencherObservacoes(id, ocorrencias) {
   for (const ocorrencia of ocorrencias) {
     const lote = dados.batches.find(function (lote) { return lote.id === ocorrencia.batch_id; });
     const item = copiarModelo('modelo-observacao');
-    escrever(item, '.titulo', (lote ? lote.code : '') + ' · ' + ocorrencia.quantity + ' peça(s) perdida(s)');
+    const tipo = {
+      divergence: 'Divergência na conferência',
+      surplus: 'Sobra na conferência',
+      loss: ocorrencia.quantity ? 'Perda' : 'Observação'
+    }[ocorrencia.kind] || 'Ocorrência';
+    const quantidade = ocorrencia.quantity ? ' · ' + ocorrencia.quantity + ' peça(s)' : '';
+    escrever(item, '.titulo', (lote ? lote.code + ' · ' : '') + tipo + quantidade);
     escrever(item, '.motivo', ocorrencia.reason);
     escrever(item, '.autor-data', nomePessoa(ocorrencia.actor_id) + ' · ' + dataHora(ocorrencia.created_at));
     lista.append(item);
@@ -490,6 +501,17 @@ async function confirmarRemocaoEtapa(linha) {
     timer: 1400,
     showConfirmButton: false
   });
+}
+
+function abrirInicio(etapa) {
+  const form = elemento('form-iniciar');
+  form.reset();
+  form.elements.task_id.value = etapa.id;
+  elemento('titulo-iniciar').textContent = 'Iniciar ' + etapa.name;
+  elemento('esperado-iniciar').dataset.esperado = etapa.incoming;
+  elemento('esperado-iniciar').textContent =
+    'Conte as peças que você recebeu. Segundo a etapa anterior, devem ser ' + etapa.incoming + '.';
+  abrirModal('modal-iniciar');
 }
 
 function abrirFinalizacao(etapa) {
@@ -643,6 +665,47 @@ elemento('form-lote').addEventListener('submit', function (evento) {
   }
   enviarComando(valores);
 });
+
+elemento('form-iniciar').addEventListener('submit', async function (evento) {
+  evento.preventDefault();
+  const valores = lerFormulario(this);
+  const recebido = Number(valores.received);
+  const esperado = Number(elemento('esperado-iniciar').dataset.esperado);
+
+  // Divergência: pede confirmação consciente antes de enviar confirmed=true.
+  let confirmado = recebido === esperado;
+  if (!confirmado) {
+    const texto = 'Você contou ' + recebido + ', mas foram enviadas ' + esperado +
+      '. Confirma que contou ' + recebido + '? A divergência será registrada e a gerente avisada.';
+    if (typeof Swal !== 'undefined') {
+      const r = await Swal.fire({
+        target: elemento('modal-iniciar'),
+        title: 'Divergência na contagem',
+        text: texto,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Confirmo o que contei',
+        cancelButtonText: 'Contar de novo',
+        confirmButtonColor: '#B9260A',
+        cancelButtonColor: '#62697A',
+        reverseButtons: true,
+        focusCancel: true
+      });
+      confirmado = r.isConfirmed;
+    } else {
+      confirmado = confirm(texto);
+    }
+    if (!confirmado) return;
+  }
+
+  enviarComando({
+    type: 'start',
+    task_id: valores.task_id,
+    received: recebido,
+    confirmed: true
+  }, true);
+});
+
 elemento('form-finalizar').addEventListener('submit', function (evento) {
   evento.preventDefault();
   const valores = lerFormulario(this);

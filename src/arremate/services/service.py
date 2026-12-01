@@ -85,7 +85,7 @@ def manager(me):
     require(me['role'] == 'manager', 'Ação exclusiva da gerente.', 403)
 
 def assignee(q, value):
-    person = q.one("SELECT id FROM users WHERE id=? AND role='worker' AND enabled=1", (text(value,'Responsável'),))
+    person = q.one('SELECT id FROM users WHERE id=? AND enabled=1', (text(value,'Responsável'),))
     require(person, 'Selecione uma pessoa com acesso liberado.')
     return person['id']
 
@@ -208,10 +208,76 @@ def apply(q, me, c):
     later = q.all('SELECT * FROM tasks WHERE batch_id=? AND position>? ORDER BY position',(batch['id'],task['position']))
     if action == 'start':
         require(task['status']=='ready','Esta etapa ainda não está liberada ou já foi iniciada.',409)
-        previous = q.one('SELECT status FROM tasks WHERE batch_id=? AND position=?',(batch['id'],task['position']-1))
+        previous = q.one('SELECT * FROM tasks WHERE batch_id=? AND position=?',(batch['id'],task['position']-1))
         require(not previous or previous['status']=='done','Conclua a etapa anterior primeiro.',409)
         require(task['incoming']>0,'Não há peças disponíveis.')
+
+        expected = task['incoming']
+        # Contagem obrigatória e consciente ao iniciar.
+        received = c.get('received')
+        require(type(received) is int and 0 <= received <= batch['quantity'],
+                'Informe quantas peças você recebeu para iniciar.')
+        # Confirmação dupla: se divergir, o cliente precisa reenviar com confirmed=True.
+        if received != expected and c.get('confirmed') is not True:
+            raise Error(
+                f'Você contou {received}, mas foram enviadas {expected}. '
+                f'Confirme para registrar a divergência e iniciar.', 409)
+
+        q.execute("UPDATE tasks SET received=? WHERE id=?",(received,task['id']))
+
+        difference = expected - received
+        managers = q.all("SELECT id FROM users WHERE role='manager'")
+
+        if difference > 0:
+            # Recebeu MENOS: a contagem do recebedor vira a verdade.
+            # A diferença é uma perda imputada à etapa ANTERIOR (quem entregou a menos).
+            later = q.all('SELECT * FROM tasks WHERE batch_id=? AND position>=? ORDER BY position',
+                          (batch['id'],task['position']))
+            culprit = previous['id'] if previous else task['id']
+            reason = (f'Divergência na conferência de início: enviadas {expected}, '
+                      f'recebidas {received}.')
+            q.execute('INSERT INTO losses(id,task_id,batch_id,actor_id,quantity,reason,created_at,kind) '
+                      'VALUES(?,?,?,?,?,?,?,?)',
+                      (uid(),culprit,batch['id'],me['id'],difference,reason,now(),'divergence'))
+            # Ajusta a etapa atual e as posteriores: a verdade agora é 'received'.
+            for step in later:
+                q.execute('UPDATE tasks SET incoming=incoming-?,outgoing=outgoing-? WHERE id=?',
+                          (difference,difference,step['id']))
+            # Se zerou, cancela as seguintes.
+            if received == 0:
+                q.execute("UPDATE tasks SET status='cancelled' WHERE batch_id=? AND position>?",
+                          (batch['id'],task['position']))
+            recipients = {m['id'] for m in managers}
+            prev_name = previous['name'] if previous else task['name']
+            for person_id in recipients:
+                notify(q,person_id,batch['id'],
+                       f"{batch['code']}: DIVERGÊNCIA em {task['name']}. "
+                       f"Esperado {expected}, recebido {received} (−{difference}). "
+                       f"Atribuída a {prev_name}.")
+        elif difference < 0:
+            # Recebeu MAIS: não cria peças do nada. Só registra e avisa o gerente.
+            surplus = -difference
+            reason = (f'Conferência de início acusou sobra: enviadas {expected}, '
+                      f'recebidas {received} (+{surplus}). Verificar contagem anterior.')
+            q.execute('INSERT INTO losses(id,task_id,batch_id,actor_id,quantity,reason,created_at,kind) '
+                      'VALUES(?,?,?,?,?,?,?,?)',
+                      (uid(),task['id'],batch['id'],me['id'],0,reason,now(),'surplus'))
+            for m in managers:
+                notify(q,m['id'],batch['id'],
+                       f"{batch['code']}: SOBRA na conferência de {task['name']}. "
+                       f"Esperado {expected}, recebido {received} (+{surplus}). Verificar.")
+
+        # Aviso ao gerente a CADA início com a quantidade informada (mesmo batendo).
+        for m in managers:
+            notify(q,m['id'],batch['id'],
+                   f"{batch['code']}: {task['name']} iniciada. Conferência: {received} peças "
+                   f"(esperado {expected}).")
+
+        # Reconfirma que ainda há peças após o ajuste.
+        current = q.one('SELECT incoming,outgoing FROM tasks WHERE id=?',(task['id'],))
+        require(current['outgoing']>0 or received==0, 'Sem peças após a conferência.')
         q.execute("UPDATE tasks SET status='active',started_at=? WHERE id=?",(now(),task['id']))
+        return
     elif action in ('complete','loss'):
         expected = 'active' if action == 'complete' else 'done'
         require(task['status']==expected,'O estado da etapa mudou. Atualize o painel.',409)

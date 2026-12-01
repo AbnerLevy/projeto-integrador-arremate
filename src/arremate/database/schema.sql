@@ -22,11 +22,14 @@ CREATE TABLE IF NOT EXISTS tasks (
  name TEXT NOT NULL, sector TEXT NOT NULL, assignee_id TEXT NOT NULL REFERENCES users(id),
  planned_date TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('waiting','ready','active','done','cancelled')),
  incoming INTEGER NOT NULL CHECK(incoming>=0), outgoing INTEGER NOT NULL CHECK(outgoing>=0 AND outgoing<=incoming),
+ received INTEGER,
  started_at TEXT, completed_at TEXT, UNIQUE(batch_id,position)
 );
+
 CREATE TABLE IF NOT EXISTS losses (
  id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id), batch_id TEXT NOT NULL REFERENCES batches(id),
- actor_id TEXT NOT NULL REFERENCES users(id), quantity INTEGER NOT NULL CHECK(quantity>=0), reason TEXT NOT NULL, created_at TEXT NOT NULL
+ actor_id TEXT NOT NULL REFERENCES users(id), quantity INTEGER NOT NULL CHECK(quantity>=0), reason TEXT NOT NULL,
+ created_at TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'loss'
 );
 CREATE TABLE IF NOT EXISTS notices (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), batch_id TEXT NOT NULL REFERENCES batches(id),
