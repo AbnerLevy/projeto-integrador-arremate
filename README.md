@@ -169,3 +169,4 @@ Para testar PostgreSQL há `TEST_DATABASE_URL`. Use somente banco descartável: 
 Senhas têm hash com salt; a API não devolve hashes. Sessões duram 12 horas. Bloquear acesso ou trocar a senha de um funcionário invalida suas sessões. A proteção de acesso está no Python, não apenas na visibilidade dos botões.
 
 A API usa `/api/login`, `/api/state`, `/api/logout` e `/api/command`. POSTs usam JSON, `X-Arremate-Request` e, após login, token CSRF. Cada comando tem um identificador que evita duplicar perdas quando uma requisição é repetida.
+
