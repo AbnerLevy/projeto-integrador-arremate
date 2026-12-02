@@ -1,8 +1,13 @@
 # Projeto Integrador - Arremate (Polo Têxtil do Agreste)  
 Equipe: **Arremate**
 
-Sistema de gestão voltado para o apoio operacional de microempresas e oficinas de costura (facções) do Polo de Confecções do Agreste Pernambucano. Desenvolvido como Projeto Integrador do 2º período do curso de Análise e Desenvolvimento de Sistemas do SENAC.
+Sistema de gestão de tarefas voltado para o apoio operacional e de acompanhamento de produção de microempresas e oficinas de costura (facções) do Polo de Confecções do Agreste Pernambucano. Desenvolvido como Projeto Integrador do 2º período do curso de Análise e Desenvolvimento de Sistemas da Faculdade SENAC.
 
+**Objetivos:** 
+- Organizar e delegar tarefas;
+- Dar visibilidade para os lotes de produção;
+- Facilitar comunicação;
+- Rastrear possíveis perdas.
 
 ## 🚀 Tecnologias Utilizadas
 
